@@ -57,25 +57,24 @@ function BoardsPage() {
 
   return (
     <main className="app">
-      <h2>Your boards</h2>
+      <h2 className="boards-heading">Boards</h2>
       {error && <p className="error" role="alert">{error}</p>}
 
-      <ul className="board-grid">
-        <li>
-          <form className="board-tile new-board" onSubmit={handleCreate}>
-            <input
-              aria-label="New board name"
-              placeholder="New board name"
-              value={newTitle}
-              maxLength={100}
-              onChange={(e) => setNewTitle(e.target.value)}
-            />
-            <button type="submit" className="primary" disabled={!newTitle.trim()}>
-              Create board
-            </button>
-          </form>
-        </li>
+      {/* The "new board" box, centred above the list of boards */}
+      <form className="new-board" onSubmit={handleCreate}>
+        <input
+          aria-label="New board name"
+          placeholder="New board name"
+          value={newTitle}
+          maxLength={100}
+          onChange={(e) => setNewTitle(e.target.value)}
+        />
+        <button type="submit" className="primary" disabled={!newTitle.trim()}>
+          Create board
+        </button>
+      </form>
 
+      <ul className="board-grid">
         {boards.map((board) => (
           <li key={board.id} className="board-tile">
             {renamingId === board.id ? (
@@ -100,7 +99,7 @@ function BoardsPage() {
         ))}
       </ul>
 
-      {boards.length === 0 && <p className="muted">You don't have any boards yet. Create one to get started.</p>}
+      {boards.length === 0 && <p className="muted empty-boards">You don't have any boards yet. Create one to get started.</p>}
     </main>
   )
 }

@@ -48,6 +48,17 @@ db.exec(`
     created_at INTEGER NOT NULL DEFAULT (unixepoch())
   );
   CREATE INDEX IF NOT EXISTS lists_board ON lists(board_id, position);
+
+  -- Cards belong to a list. Deleting a list deletes its cards.
+  -- position sets the top-to-bottom order inside the list (smallest first).
+  CREATE TABLE IF NOT EXISTS cards (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    list_id    INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    title      TEXT NOT NULL,
+    position   INTEGER NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS cards_list ON cards(list_id, position);
 `)
 
 // Remove sessions that have expired

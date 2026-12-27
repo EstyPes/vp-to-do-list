@@ -3,23 +3,63 @@ import { api } from './api.js'
 import InlineEdit from './InlineEdit.jsx'
 import ListColumn from './ListColumn.jsx'
 
-// One board, with its lists side by side. Cards will go in the lists next.
+// One board, with its lists side by side and the cards inside each list.
 function BoardPage({ boardId }) {
   const [board, setBoard] = useState(null)
   const [lists, setLists] = useState([])
+  const [cards, setCards] = useState([])
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [newListTitle, setNewListTitle] = useState('')
 
-  // Load the board and its lists at the same time
+  // Load the board, its lists and all its cards at the same time
   useEffect(() => {
-    Promise.all([api(`/boards/${boardId}`), api(`/boards/${boardId}/lists`)])
-      .then(([boardData, listsData]) => {
+    Promise.all([
+      api(`/boards/${boardId}`),
+      api(`/boards/${boardId}/lists`),
+      api(`/boards/${boardId}/cards`),
+    ])
+      .then(([boardData, listsData, cardsData]) => {
         setBoard(boardData.board)
         setLists(listsData.lists)
+        setCards(cardsData.cards)
       })
       .catch((err) => setError(err.message))
   }, [boardId])
+
+  // Returns true if the card was added, so the list can clear its input
+  async function handleAddCard(listId, title) {
+    setError('')
+    try {
+      const { card } = await api(`/lists/${listId}/cards`, { method: 'POST', body: { title } })
+      setCards((current) => [...current, card])
+      return true
+    } catch (err) {
+      setError(err.message)
+      return false
+    }
+  }
+
+  async function handleEditCard(id, title) {
+    setError('')
+    try {
+      const { card } = await api(`/cards/${id}`, { method: 'PATCH', body: { title } })
+      setCards((current) => current.map((c) => (c.id === id ? card : c)))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function handleDeleteCard(card) {
+    if (!window.confirm(`Delete the card "${card.title}"?`)) return
+    setError('')
+    try {
+      await api(`/cards/${card.id}`, { method: 'DELETE' })
+      setCards((current) => current.filter((c) => c.id !== card.id))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
 
   async function handleAddList(event) {
     event.preventDefault()
@@ -51,6 +91,8 @@ function BoardPage({ boardId }) {
     try {
       await api(`/lists/${list.id}`, { method: 'DELETE' })
       setLists(lists.filter((l) => l.id !== list.id))
+      // The server deletes the list's cards too, so drop them here
+      setCards((current) => current.filter((c) => c.list_id !== list.id))
     } catch (err) {
       setError(err.message)
     }
@@ -121,8 +163,12 @@ function BoardPage({ boardId }) {
           <ListColumn
             key={list.id}
             list={list}
+            cards={cards.filter((card) => card.list_id === list.id)}
             onRename={handleRenameList}
             onDelete={handleDeleteList}
+            onAddCard={handleAddCard}
+            onEditCard={handleEditCard}
+            onDeleteCard={handleDeleteCard}
           />
         ))}
 
