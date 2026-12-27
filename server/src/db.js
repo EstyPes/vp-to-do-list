@@ -37,6 +37,17 @@ db.exec(`
     created_at INTEGER NOT NULL DEFAULT (unixepoch())
   );
   CREATE INDEX IF NOT EXISTS boards_user ON boards(user_id);
+
+  -- Lists belong to a board. Deleting a board deletes its lists.
+  -- position sets the left-to-right order (smallest first).
+  CREATE TABLE IF NOT EXISTS lists (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    board_id   INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    title      TEXT NOT NULL,
+    position   INTEGER NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS lists_board ON lists(board_id, position);
 `)
 
 // Remove sessions that have expired

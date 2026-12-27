@@ -263,3 +263,73 @@ button.board-title:hover {
   font-size: 1.5rem;
   font-weight: 700;
 }
+
+/* ---------- Lists on a board ---------- */
+
+/* Lists sit side by side; the row scrolls sideways if there are many */
+.lists-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+}
+
+.list-column {
+  flex: 0 0 272px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  background: #ebecf0;
+  border-radius: 8px;
+}
+
+.list-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.list-header h3 {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+
+button.list-title {
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 0.3rem 0.4rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+  word-break: break-word;
+}
+
+button.list-title:hover {
+  background: #dfe1e6;
+}
+
+button.list-delete {
+  flex: none;
+  border: none;
+  background: none;
+  padding: 0.2rem 0.5rem;
+}
+
+.new-list {
+  background: #e9f2ff;
+}
+
+.new-list input {
+  padding: 0.5rem;
+  border: 1px solid #c1c7d0;
+  border-radius: 4px;
+}
+
+.new-list button.primary {
+  padding: 0.4rem;
+}

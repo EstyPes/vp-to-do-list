@@ -3,6 +3,7 @@ import express from 'express'
 import authRouter from './auth.js'
 import boardsRouter from './boards.js'
 import db from './db.js'
+import listsRouter from './lists.js'
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -18,6 +19,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', authRouter)
 app.use('/api/boards', boardsRouter)
+app.use('/api', listsRouter)
 
 // Any error we didn't handle. Bad requests (like broken JSON) get a 400;
 // anything else is logged and gets a generic message.
