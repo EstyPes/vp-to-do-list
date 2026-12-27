@@ -143,3 +143,123 @@ button.link {
   text-align: center;
   font-size: 0.9rem;
 }
+
+a {
+  color: #0c66e4;
+}
+
+.muted {
+  color: #626f86;
+}
+
+button.danger {
+  color: #ae2e24;
+}
+
+button.danger:hover {
+  background: #ffeceb;
+}
+
+.topbar a.logo {
+  color: #fff;
+  text-decoration: none;
+}
+
+.inline-edit {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 2px solid #0c66e4;
+  border-radius: 4px;
+}
+
+/* ---------- Boards page ---------- */
+
+.board-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.board-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 110px;
+  padding: 0.9rem;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(9, 30, 66, 0.25);
+}
+
+.board-link {
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: #172b4d;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.board-link:hover {
+  text-decoration: underline;
+}
+
+.tile-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tile-actions button {
+  font-size: 0.85rem;
+  padding: 0.2rem 0.6rem;
+}
+
+.new-board {
+  background: #e9f2ff;
+}
+
+.new-board input {
+  padding: 0.5rem;
+  border: 1px solid #c1c7d0;
+  border-radius: 4px;
+}
+
+.new-board button.primary {
+  padding: 0.4rem;
+}
+
+/* ---------- Single board ---------- */
+
+.board-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.board-header h2 {
+  margin: 0;
+}
+
+button.board-title {
+  border: none;
+  background: none;
+  padding: 0.2rem 0.4rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: inherit;
+  text-align: left;
+}
+
+button.board-title:hover {
+  background: #dfe1e6;
+}
+
+.board-title-input {
+  max-width: 400px;
+  font-size: 1.5rem;
+  font-weight: 700;
+}

@@ -3,11 +3,13 @@ import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// The database file lives in server/data/ (ignored by git)
+// The database file lives in server/data/ (ignored by git).
+// Set DB_PATH to use a different file, e.g. for testing.
 const dataDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data')
-mkdirSync(dataDir, { recursive: true })
+const dbPath = process.env.DB_PATH || join(dataDir, 'todo.db')
+mkdirSync(dirname(dbPath), { recursive: true })
 
-const db = new Database(join(dataDir, 'todo.db'))
+const db = new Database(dbPath)
 db.pragma('journal_mode = WAL')
 db.pragma('foreign_keys = ON')
 
@@ -27,6 +29,14 @@ db.exec(`
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS boards (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title      TEXT NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS boards_user ON boards(user_id);
 `)
 
 // Remove sessions that have expired

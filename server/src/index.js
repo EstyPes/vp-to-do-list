@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser'
 import express from 'express'
 import authRouter from './auth.js'
+import boardsRouter from './boards.js'
 import db from './db.js'
 
 const app = express()
@@ -16,6 +17,7 @@ app.get('/api/health', (req, res) => {
 })
 
 app.use('/api/auth', authRouter)
+app.use('/api/boards', boardsRouter)
 
 // Any error we didn't handle. Bad requests (like broken JSON) get a 400;
 // anything else is logged and gets a generic message.
