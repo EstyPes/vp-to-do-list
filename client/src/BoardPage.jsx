@@ -11,6 +11,7 @@ function BoardPage({ boardId }) {
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [newListTitle, setNewListTitle] = useState('')
+  const [draggingId, setDraggingId] = useState(null) // the card being dragged, if any
 
   // Load the board, its lists and all its cards at the same time
   useEffect(() => {
@@ -57,6 +58,31 @@ function BoardPage({ boardId }) {
       await api(`/cards/${card.id}`, { method: 'DELETE' })
       setCards((current) => current.filter((c) => c.id !== card.id))
     } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  // Called when the dragged card is dropped. index = how many other cards
+  // will be above it in that list.
+  async function handleDropCard(listId, index) {
+    const card = cards.find((c) => c.id === draggingId)
+    setDraggingId(null)
+    if (!card) return
+
+    // Dropped back where it started: nothing to save
+    const oldIndex = cards.filter((c) => c.list_id === card.list_id).indexOf(card)
+    if (listId === card.list_id && index === oldIndex) return
+
+    // Move it on screen straight away, then save. If saving fails, put it back.
+    const others = cards.filter((c) => c.id !== card.id)
+    const target = others.filter((c) => c.list_id === listId)
+    target.splice(index, 0, { ...card, list_id: listId })
+    setError('')
+    setCards([...others.filter((c) => c.list_id !== listId), ...target])
+    try {
+      await api(`/cards/${card.id}/move`, { method: 'PATCH', body: { list_id: listId, index } })
+    } catch (err) {
+      setCards(cards)
       setError(err.message)
     }
   }
@@ -169,6 +195,9 @@ function BoardPage({ boardId }) {
             onAddCard={handleAddCard}
             onEditCard={handleEditCard}
             onDeleteCard={handleDeleteCard}
+            draggingId={draggingId}
+            onDragCard={setDraggingId}
+            onDropCard={handleDropCard}
           />
         ))}
 

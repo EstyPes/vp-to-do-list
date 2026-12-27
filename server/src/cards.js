@@ -10,6 +10,7 @@ const RETURN_CARD = 'RETURNING id, list_id, title, position, created_at'
 //   GET    /api/boards/:boardId/cards   every card on a board (all lists at once)
 //   POST   /api/lists/:listId/cards     add a card to the bottom of a list
 //   PATCH  /api/cards/:id               change a card's text
+//   PATCH  /api/cards/:id/move          move a card within its list or to another list
 //   DELETE /api/cards/:id               delete a card
 const router = Router()
 
@@ -105,6 +106,45 @@ router.patch('/cards/:id', requireAuth, (req, res) => {
   if (title === null) return
 
   const card = db.prepare(`UPDATE cards SET title = ? WHERE id = ? ${RETURN_CARD}`).get(title, found.id)
+  res.json({ card })
+})
+
+// Puts a card at a place in a list, then renumbers that list 0, 1, 2...
+// A transaction means either every change is saved or none are.
+const moveCard = db.transaction((cardId, listId, index) => {
+  const ids = db
+    .prepare('SELECT id FROM cards WHERE list_id = ? AND id != ? ORDER BY position, id')
+    .all(listId, cardId)
+    .map((row) => row.id)
+  ids.splice(index, 0, cardId) // an index past the end just means "at the bottom"
+
+  const update = db.prepare('UPDATE cards SET list_id = ?, position = ? WHERE id = ?')
+  ids.forEach((id, position) => update.run(listId, position, id))
+})
+
+// Move a card. The body is { list_id, index }, where index is how many
+// other cards will be above it in that list (0 = top).
+router.patch('/cards/:id/move', requireAuth, (req, res) => {
+  const found = findOwnCard(req, res)
+  if (!found) return
+
+  const { list_id: listId, index } = req.body ?? {}
+  if (!Number.isSafeInteger(listId) || !Number.isSafeInteger(index) || index < 0) {
+    return res.status(400).json({ error: 'Please choose a valid place for the card' })
+  }
+
+  // The new list must be on the same board as the card. We already know that
+  // board belongs to the user, so this keeps other users' lists out too.
+  const list = db
+    .prepare(
+      `SELECT id FROM lists
+       WHERE id = ? AND board_id = (SELECT board_id FROM lists WHERE id = ?)`,
+    )
+    .get(listId, found.list_id)
+  if (!list) return res.status(404).json({ error: 'List not found' })
+
+  moveCard(found.id, list.id, index)
+  const card = db.prepare(`SELECT ${CARD_COLUMNS} FROM cards WHERE id = ?`).get(found.id)
   res.json({ card })
 })
 
