@@ -41,7 +41,7 @@ Open http://localhost:5173 in your browser. The client sends `/api` requests to 
 - [x] Add, rename and delete lists
 - [x] Add, edit and delete cards
 - [x] Drag and drop cards, with the order saved
-- [ ] Card details: description, due date, labels, checklist
+- [x] Card details: description, due date, labels, checklist
 
 ### Level 2: Teamwork app
 Coming after Level 1.

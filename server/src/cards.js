@@ -3,13 +3,35 @@ import { requireAuth } from './auth.js'
 import db from './db.js'
 
 const MAX_TITLE_LENGTH = 200
-const CARD_COLUMNS = 'cards.id, cards.list_id, cards.title, cards.position, cards.created_at'
-const RETURN_CARD = 'RETURNING id, list_id, title, position, created_at'
+const MAX_DESCRIPTION_LENGTH = 5000
+
+// Everything the app needs to show a card. Its labels and checklist live in
+// other tables, so SQLite packs them into JSON text that toCard() unpacks.
+const CARD_COLUMNS = `
+  cards.id, cards.list_id, cards.title, cards.description, cards.due_date,
+  cards.position, cards.created_at,
+  (SELECT json_group_array(label_id) FROM card_labels WHERE card_id = cards.id) AS label_ids,
+  (SELECT json_group_array(json_object('id', id, 'text', text, 'done', done))
+   FROM (SELECT * FROM checklist_items WHERE card_id = cards.id ORDER BY id)) AS checklist`
+
+function toCard(row) {
+  return {
+    ...row,
+    label_ids: JSON.parse(row.label_ids),
+    checklist: JSON.parse(row.checklist).map((item) => ({ ...item, done: item.done === 1 })),
+  }
+}
+
+// Reads a card from the database, with its labels and checklist.
+// Only call this after checking that the user owns the card.
+export function getCard(id) {
+  return toCard(db.prepare(`SELECT ${CARD_COLUMNS} FROM cards WHERE id = ?`).get(id))
+}
 
 // This router is mounted at /api, so its paths are:
 //   GET    /api/boards/:boardId/cards   every card on a board (all lists at once)
 //   POST   /api/lists/:listId/cards     add a card to the bottom of a list
-//   PATCH  /api/cards/:id               change a card's text
+//   PATCH  /api/cards/:id               change a card's text, description or due date
 //   PATCH  /api/cards/:id/move          move a card within its list or to another list
 //   DELETE /api/cards/:id               delete a card
 const router = Router()
@@ -26,6 +48,13 @@ function readTitle(req, res) {
     return null
   }
   return title
+}
+
+// True for a real calendar date like 2026-02-28 (but not 2026-02-31)
+function isRealDate(text) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false
+  const date = new Date(`${text}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
 }
 
 // Checks that the board in the URL belongs to the logged-in user
@@ -52,10 +81,11 @@ function findOwnList(req, res) {
 
 // Finds a card on one of the logged-in user's boards.
 // Card -> list -> board -> owner, so we JOIN through all three.
-function findOwnCard(req, res) {
+// Also used by labels.js and checklist.js.
+export function findOwnCard(req, res) {
   const card = db
     .prepare(
-      `SELECT ${CARD_COLUMNS} FROM cards
+      `SELECT cards.id, cards.list_id, cards.title, cards.description, cards.due_date FROM cards
        JOIN lists ON lists.id = cards.list_id
        JOIN boards ON boards.id = lists.board_id
        WHERE cards.id = ? AND boards.user_id = ?`,
@@ -78,6 +108,7 @@ router.get('/boards/:boardId/cards', requireAuth, (req, res) => {
        ORDER BY cards.list_id, cards.position, cards.id`,
     )
     .all(board.id)
+    .map(toCard)
   res.json({ cards })
 })
 
@@ -88,25 +119,49 @@ router.post('/lists/:listId/cards', requireAuth, (req, res) => {
   const title = readTitle(req, res)
   if (title === null) return
 
-  const card = db
+  const { lastInsertRowid } = db
     .prepare(
       `INSERT INTO cards (list_id, title, position)
-       VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM cards WHERE list_id = ?))
-       ${RETURN_CARD}`,
+       VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM cards WHERE list_id = ?))`,
     )
-    .get(list.id, title, list.id)
-  res.status(201).json({ card })
+    .run(list.id, title, list.id)
+  res.status(201).json({ card: getCard(lastInsertRowid) })
 })
 
-// Change a card's text
+// Change a card's text, description and/or due date.
+// Send only what should change; anything left out stays as it was.
 router.patch('/cards/:id', requireAuth, (req, res) => {
   const found = findOwnCard(req, res)
   if (!found) return
-  const title = readTitle(req, res)
-  if (title === null) return
+  const body = req.body ?? {}
+  let { title, description, due_date: dueDate } = found
 
-  const card = db.prepare(`UPDATE cards SET title = ? WHERE id = ? ${RETURN_CARD}`).get(title, found.id)
-  res.json({ card })
+  if (body.title === undefined && body.description === undefined && body.due_date === undefined) {
+    return res.status(400).json({ error: 'Nothing to change' })
+  }
+  if (body.title !== undefined) {
+    title = readTitle(req, res)
+    if (title === null) return
+  }
+  if (body.description !== undefined) {
+    description = String(body.description ?? '').trim()
+    if (description.length > MAX_DESCRIPTION_LENGTH) {
+      return res.status(400).json({
+        error: `Description must be ${MAX_DESCRIPTION_LENGTH} characters or fewer`,
+      })
+    }
+  }
+  if (body.due_date !== undefined) {
+    // null or empty text removes the due date
+    dueDate = String(body.due_date ?? '').trim() || null
+    if (dueDate && !isRealDate(dueDate)) {
+      return res.status(400).json({ error: 'Please enter a valid due date' })
+    }
+  }
+
+  db.prepare('UPDATE cards SET title = ?, description = ?, due_date = ? WHERE id = ?')
+    .run(title, description, dueDate, found.id)
+  res.json({ card: getCard(found.id) })
 })
 
 // Puts a card at a place in a list, then renumbers that list 0, 1, 2...
@@ -144,8 +199,7 @@ router.patch('/cards/:id/move', requireAuth, (req, res) => {
   if (!list) return res.status(404).json({ error: 'List not found' })
 
   moveCard(found.id, list.id, index)
-  const card = db.prepare(`SELECT ${CARD_COLUMNS} FROM cards WHERE id = ?`).get(found.id)
-  res.json({ card })
+  res.json({ card: getCard(found.id) })
 })
 
 // Delete a card

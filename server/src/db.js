@@ -59,7 +59,42 @@ db.exec(`
     created_at INTEGER NOT NULL DEFAULT (unixepoch())
   );
   CREATE INDEX IF NOT EXISTS cards_list ON cards(list_id, position);
+
+  -- Labels belong to a board, so all its cards can share them.
+  CREATE TABLE IF NOT EXISTS labels (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    name     TEXT NOT NULL,
+    color    TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS labels_board ON labels(board_id);
+
+  -- Which labels are on which cards (one row per card + label pair).
+  CREATE TABLE IF NOT EXISTS card_labels (
+    card_id  INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    label_id INTEGER NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
+    PRIMARY KEY (card_id, label_id)
+  );
+  CREATE INDEX IF NOT EXISTS card_labels_label ON card_labels(label_id);
+
+  -- The steps in a card's checklist, oldest first. done is 0 or 1.
+  CREATE TABLE IF NOT EXISTS checklist_items (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    text    TEXT NOT NULL,
+    done    INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS checklist_items_card ON checklist_items(card_id);
 `)
+
+// CREATE TABLE IF NOT EXISTS doesn't change a table that already exists,
+// so columns added later need this: add the column only if it's missing.
+function addColumn(table, column, definition) {
+  const exists = db.pragma(`table_info(${table})`).some((c) => c.name === column)
+  if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+}
+addColumn('cards', 'description', "TEXT NOT NULL DEFAULT ''")
+addColumn('cards', 'due_date', 'TEXT') // 'YYYY-MM-DD', or NULL for no due date
 
 // Remove sessions that have expired
 db.prepare('DELETE FROM sessions WHERE expires_at <= unixepoch()').run()

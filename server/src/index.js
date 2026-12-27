@@ -3,7 +3,9 @@ import express from 'express'
 import authRouter from './auth.js'
 import boardsRouter from './boards.js'
 import cardsRouter from './cards.js'
+import checklistRouter from './checklist.js'
 import db from './db.js'
+import labelsRouter from './labels.js'
 import listsRouter from './lists.js'
 
 const app = express()
@@ -22,6 +24,8 @@ app.use('/api/auth', authRouter)
 app.use('/api/boards', boardsRouter)
 app.use('/api', listsRouter)
 app.use('/api', cardsRouter)
+app.use('/api', labelsRouter)
+app.use('/api', checklistRouter)
 
 // Any error we didn't handle. Bad requests (like broken JSON) get a 400;
 // anything else is logged and gets a generic message.

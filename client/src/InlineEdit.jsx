@@ -24,7 +24,10 @@ function InlineEdit({ value, onSave, onCancel, className = '', ariaLabel, maxLen
       onBlur={save}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.target.blur()
-        if (e.key === 'Escape') onCancel()
+        if (e.key === 'Escape') {
+          e.preventDefault() // so it doesn't also close the card window
+          onCancel()
+        }
       }}
     />
   )

@@ -8,10 +8,11 @@ import InlineEdit from './InlineEdit.jsx'
 function ListColumn({
   list,
   cards,
+  labels,
   onRename,
   onDelete,
   onAddCard,
-  onEditCard,
+  onOpenCard,
   onDeleteCard,
   draggingId,
   onDragCard,
@@ -122,7 +123,8 @@ function ListColumn({
             <CardItem
               key={card.id}
               card={card}
-              onEdit={onEditCard}
+              labels={labels}
+              onOpen={onOpenCard}
               onDelete={onDeleteCard}
               dragging={card.id === draggingId}
               dropMark={dropMark(card)}

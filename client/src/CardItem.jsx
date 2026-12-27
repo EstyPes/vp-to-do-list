@@ -1,36 +1,18 @@
-import { useState } from 'react'
-import InlineEdit from './InlineEdit.jsx'
+import { dueStatus, formatDueDate } from './dates.js'
 
-// One card inside a list: its text (click to edit) and a delete button.
-// Drag it to move it. dropMark is a CSS class that draws the "lands here" line.
-function CardItem({ card, onEdit, onDelete, dragging, dropMark, onDrag }) {
-  const [editing, setEditing] = useState(false)
-
-  function handleSave(title) {
-    setEditing(false)
-    onEdit(card.id, title)
-  }
+// One card inside a list: its labels, its text, small signs for its other
+// details, and a delete button. Click it to open the details; drag it to move it.
+// dropMark is a CSS class that draws the "lands here" line.
+function CardItem({ card, labels, onOpen, onDelete, dragging, dropMark, onDrag }) {
+  const cardLabels = labels.filter((label) => card.label_ids.includes(label.id))
+  const doneCount = card.checklist.filter((item) => item.done).length
+  const hasBadges = card.due_date || card.description || card.checklist.length > 0
 
   function handleDragStart(event) {
     event.dataTransfer.effectAllowed = 'move'
     // Some browsers only start a drag if it carries some data
     event.dataTransfer.setData('application/x-todo-card', String(card.id))
     onDrag(card.id)
-  }
-
-  // A card can't be dragged while editing, so you can select its text
-  if (editing) {
-    return (
-      <li className={`card ${dropMark}`}>
-        <InlineEdit
-          value={card.title}
-          ariaLabel="Card text"
-          maxLength={200}
-          onSave={handleSave}
-          onCancel={() => setEditing(false)}
-        />
-      </li>
-    )
   }
 
   return (
@@ -45,16 +27,36 @@ function CardItem({ card, onEdit, onDelete, dragging, dropMark, onDrag }) {
         role="button"
         tabIndex={0}
         className="card-title"
-        title="Click to edit, drag to move"
-        onClick={() => setEditing(true)}
+        title="Click to open, drag to move"
+        onClick={() => onOpen(card.id)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            setEditing(true)
+            onOpen(card.id)
           }
         }}
       >
+        {cardLabels.length > 0 && (
+          <div className="card-labels">
+            {cardLabels.map((label) => (
+              <span key={label.id} className={`label label-${label.color}`}>{label.name}</span>
+            ))}
+          </div>
+        )}
         {card.title}
+        {hasBadges && (
+          <div className="card-badges">
+            {card.due_date && (
+              <span className={`badge due-${dueStatus(card.due_date)}`}>
+                {dueStatus(card.due_date) === 'overdue' ? 'Overdue' : 'Due'} {formatDueDate(card.due_date)}
+              </span>
+            )}
+            {card.checklist.length > 0 && (
+              <span className="badge">☑ {doneCount}/{card.checklist.length}</span>
+            )}
+            {card.description && <span className="badge">Notes</span>}
+          </div>
+        )}
       </div>
       <button
         type="button"

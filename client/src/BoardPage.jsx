@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
+import CardDialog from './CardDialog.jsx'
 import InlineEdit from './InlineEdit.jsx'
 import ListColumn from './ListColumn.jsx'
 
@@ -8,22 +9,26 @@ function BoardPage({ boardId }) {
   const [board, setBoard] = useState(null)
   const [lists, setLists] = useState([])
   const [cards, setCards] = useState([])
+  const [labels, setLabels] = useState([])
+  const [openCardId, setOpenCardId] = useState(null) // the card whose details are open, if any
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [newListTitle, setNewListTitle] = useState('')
   const [draggingId, setDraggingId] = useState(null) // the card being dragged, if any
 
-  // Load the board, its lists and all its cards at the same time
+  // Load the board, its lists, its labels and all its cards at the same time
   useEffect(() => {
     Promise.all([
       api(`/boards/${boardId}`),
       api(`/boards/${boardId}/lists`),
       api(`/boards/${boardId}/cards`),
+      api(`/boards/${boardId}/labels`),
     ])
-      .then(([boardData, listsData, cardsData]) => {
+      .then(([boardData, listsData, cardsData, labelsData]) => {
         setBoard(boardData.board)
         setLists(listsData.lists)
         setCards(cardsData.cards)
+        setLabels(labelsData.labels)
       })
       .catch((err) => setError(err.message))
   }, [boardId])
@@ -41,14 +46,17 @@ function BoardPage({ boardId }) {
     }
   }
 
-  async function handleEditCard(id, title) {
-    setError('')
-    try {
-      const { card } = await api(`/cards/${id}`, { method: 'PATCH', body: { title } })
-      setCards((current) => current.map((c) => (c.id === id ? card : c)))
-    } catch (err) {
-      setError(err.message)
-    }
+  // The card window saves changes itself, then hands us the updated card
+  function handleCardChange(card) {
+    setCards((current) => current.map((c) => (c.id === card.id ? card : c)))
+  }
+
+  function handleLabelDeleted(labelId) {
+    setLabels((current) => current.filter((l) => l.id !== labelId))
+    // The server takes it off every card too, so do the same here
+    setCards((current) =>
+      current.map((c) => ({ ...c, label_ids: c.label_ids.filter((id) => id !== labelId) })),
+    )
   }
 
   async function handleDeleteCard(card) {
@@ -154,6 +162,8 @@ function BoardPage({ boardId }) {
     )
   }
 
+  const openCard = cards.find((c) => c.id === openCardId)
+
   return (
     <main className="app">
       <a href="#/">← All boards</a>
@@ -193,7 +203,8 @@ function BoardPage({ boardId }) {
             onRename={handleRenameList}
             onDelete={handleDeleteList}
             onAddCard={handleAddCard}
-            onEditCard={handleEditCard}
+            labels={labels}
+            onOpenCard={setOpenCardId}
             onDeleteCard={handleDeleteCard}
             draggingId={draggingId}
             onDragCard={setDraggingId}
@@ -214,6 +225,19 @@ function BoardPage({ boardId }) {
           </button>
         </form>
       </div>
+
+      {openCard && (
+        <CardDialog
+          key={openCard.id}
+          card={openCard}
+          labels={labels}
+          boardId={boardId}
+          onCardChange={handleCardChange}
+          onLabelAdded={(label) => setLabels((current) => [...current, label])}
+          onLabelDeleted={handleLabelDeleted}
+          onClose={() => setOpenCardId(null)}
+        />
+      )}
     </main>
   )
 }
