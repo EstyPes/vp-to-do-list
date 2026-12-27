@@ -36,7 +36,7 @@ Open http://localhost:5173 in your browser. The client sends `/api` requests to 
 ## Features
 
 ### Level 1: Basic app
-- [ ] Sign up and log in with email and password
+- [x] Sign up and log in with email and password
 - [ ] Several boards, private to each user
 - [ ] Add, rename and delete lists
 - [ ] Add, edit and delete cards
